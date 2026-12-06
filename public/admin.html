@@ -95,6 +95,7 @@
         <button data-tab="qr">QR на столы</button>
       </nav>
       <button class="edit hidden" id="sound" title="Звук о новых заказах">🔔</button>
+      <button class="edit hidden" id="logoutBtn" title="Выйти из панели" style="margin-left:6px">Выйти</button>
     </div>
   </div>
 
@@ -114,6 +115,8 @@
   </div>
 
   <main class="wrap hidden" id="app">
+    <p class="panel hidden" id="weakPin" style="background:#fff4d6;margin-bottom:14px">⚠ PIN короткий или простой — его легче подобрать.
+      Поменяйте <b>ADMIN_PIN</b> на 8 случайных цифр в настройках Vercel и Render (см. README).</p>
     <section id="tab-orders"><div class="board" id="board"></div></section>
     <section id="tab-archive" class="hidden"><div class="panel"><table><thead><tr><th>№</th><th>Время</th><th>Тип</th><th class="hide-m">Состав</th><th>Сумма</th><th>Статус</th><th></th></tr></thead><tbody id="archive"></tbody></table></div></section>
     <section id="tab-menu" class="hidden">
@@ -149,15 +152,18 @@ const money = (n) => n.toLocaleString('ru-RU').replace(/,/g, ' ') + ' сум';
 const TYPE = { delivery: '🚗 Доставка', pickup: '🛍 С собой', table: '🍽 Стол' };
 const STATUS = { new: 'Новый', cooking: 'Готовится', ready: 'Готов', on_way: 'В пути', done: 'Выполнен', cancelled: 'Отменён' };
 const COLS = [['new', 'Новые'], ['cooking', 'Готовим'], ['ready', 'Готовы'], ['on_way', 'В пути']];
-let pin = sessionStorage.getItem('ao_pin') || '';
+// В браузере хранится только пропуск на 12 часов (выдаёт сервер), сам PIN — нет
+sessionStorage.removeItem('ao_pin');
+let token = sessionStorage.getItem('ao_tok') || '';
 let info, menuItems = [], known = null, soundOn = localStorage.getItem('ao_sound') !== '0', tab = 'orders';
 
 async function api(url, opts = {}) {
-  const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin, ...(opts.headers || {}) } });
+  const auth = token ? { Authorization: 'Bearer ' + token } : {};
+  const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', ...auth, ...(opts.headers || {}) } });
   const data = await r.json().catch(() => ({}));
   if (r.status === 429 && data.error === 'locked') throw new Error(`Слишком много неверных попыток. Попробуйте через ${data.minutes} мин.`);
+  if (r.status === 401) { logout(); throw new Error('Сессия закончилась — войдите снова.'); }
   if (r.status === 403) {
-    if (sessionStorage.getItem('ao_pin')) logout();
     throw new Error(data.left ? `Неверный PIN. Осталось попыток: ${data.left}` : 'Неверный PIN. Вход заблокирован на 15 минут.');
   }
   if (!r.ok) throw new Error(data.error || 'Ошибка');
@@ -169,15 +175,25 @@ const mins = (s) => Math.floor((Date.now() - sqlTime(s)) / 60000);
 
 // ---------- Вход ----------
 async function login() {
-  pin = $('pin').value.trim();
-  try { await api('/api/admin/check', { method: 'POST' }); }
-  catch (e) { $('loginErr').textContent = e.message; return; }
-  sessionStorage.setItem('ao_pin', pin);
+  const pin = $('pin').value.trim();
+  if (!pin) return;
+  try {
+    const r = await api('/api/admin/check', { method: 'POST', headers: { 'x-admin-pin': pin } });
+    token = r.token; sessionStorage.setItem('ao_tok', token);
+    sessionStorage.setItem('ao_weak', r.weakPin ? '1' : '');
+  } catch (e) { $('loginErr').textContent = e.message; return; }
+  $('pin').value = '';
+  startApp();
+}
+async function startApp() {
+  $('weakPin').classList.toggle('hidden', !sessionStorage.getItem('ao_weak'));
+  $('logoutBtn').classList.remove('hidden');
   $('login').classList.add('hidden'); ['app', 'nav', 'sound'].forEach((id) => $(id).classList.remove('hidden'));
   info = await fetch('/api/info').then((r) => r.json());
   renderSound(); loadOrders(); setInterval(loadOrders, 5000); setInterval(renderBoardTimes, 30000);
 }
-function logout() { sessionStorage.removeItem('ao_pin'); location.reload(); }
+function logout() { sessionStorage.removeItem('ao_tok'); sessionStorage.removeItem('ao_weak'); location.reload(); }
+$('logoutBtn').onclick = logout;
 $('loginBtn').onclick = login;
 $('pin').onkeydown = (e) => e.key === 'Enter' && login();
 $('keypad').onclick = (e) => {
@@ -188,7 +204,7 @@ $('keypad').onclick = (e) => {
   else if (p.value.length < 20) p.value += b.textContent;
 };
 $('eye').onclick = () => { const p = $('pin'); p.type = p.type === 'password' ? 'text' : 'password'; };
-if (pin) { $('pin').value = pin; login(); }
+if (token) startApp();
 
 // ---------- Звук новых заказов ----------
 function beep() {

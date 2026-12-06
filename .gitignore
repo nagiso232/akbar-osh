@@ -2,3 +2,5 @@ node_modules/
 *.db
 *.db-*
 admin-pin.txt
+.env
+.env.*

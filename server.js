@@ -162,7 +162,22 @@ const STATUSES = ['new', 'cooking', 'ready', 'on_way', 'done', 'cancelled'];
 const TYPES = cfg.orderTypes;
 const parseOrder = (o) => { if (!o) return o; const { cancel_hash, ...rest } = o; return { ...rest, items: JSON.parse(o.items) }; };
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
-const SALT = process.env.HASH_SALT || 'akbar-osh';
+// Соль для хеша IP — из секретов сервера, а не из кода (код открыт на GitHub)
+const SALT = process.env.HASH_SALT || sha256('ip|' + ADMIN_PIN + '|' + (process.env.TURSO_DATABASE_URL || ''));
+
+// ---------- Сессии панели ----------
+// PIN вводится один раз: в ответ сервер выдаёт подписанный пропуск на 12 часов.
+// Дальше браузер ходит с пропуском, а PIN нигде не хранится. Сменили PIN — все пропуска недействительны.
+const SESSION_MS = 12 * 60 * 60 * 1000;
+const SESSION_KEY = sha256('session|' + ADMIN_PIN + '|' + (process.env.SESSION_SECRET || process.env.TURSO_AUTH_TOKEN || crypto.randomBytes(32).toString('hex')));
+const sign = (exp) => crypto.createHmac('sha256', SESSION_KEY).update(String(exp)).digest('base64url');
+const newSession = () => { const exp = Date.now() + SESSION_MS; return `${exp}.${sign(exp)}`; };
+function validSession(tok) {
+  const [exp, mac] = String(tok || '').split('.');
+  if (!exp || !mac || !(Number(exp) > Date.now())) return false;
+  const a = Buffer.from(mac), b = Buffer.from(sign(exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 const who = (ip) => crypto.createHash('sha256').update(SALT + '|' + ip).digest('hex').slice(0, 24);
 // Некоторые туннели (localhost.run) не сообщают настоящий IP: все гости — 127.0.0.1.
 const isLoopback = (ip) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip);
@@ -192,6 +207,10 @@ function deliveryFee(type, subtotal) {
 const LOCK_MS = 15 * 60 * 1000;
 async function requireAdmin(req, res, next) {
   if (PIN_PROBLEM) return res.status(503).json({ error: PIN_PROBLEM });
+  const auth = String(req.get('authorization') || '');
+  if (auth.startsWith('Bearer ')) {
+    return validSession(auth.slice(7)) ? next() : res.status(401).json({ error: 'session' });
+  }
   const now = Date.now();
   const me = who(req.ip);
   const [mine, all] = await Promise.all([
@@ -243,6 +262,8 @@ async function cleanup() {
     { sql: `UPDATE orders SET name='—', phone='', address='', comment=''
             WHERE status IN ('done','cancelled') AND name <> '—' AND created_at < datetime('now', ?)`, args: [`-${days} days`] },
     { sql: 'DELETE FROM order_hits WHERE ts < ?', args: [Date.now() - 24 * 60 * 60 * 1000] },
+    // Секрет отмены нужен только пока заказ «Новый»
+    { sql: `UPDATE orders SET cancel_hash=NULL WHERE status <> 'new' AND cancel_hash IS NOT NULL`, args: [] },
     { sql: 'DELETE FROM auth_fails WHERE locked_until < ? AND first < ?', args: [Date.now(), Date.now() - LOCK_MS] },
   ], 'write');
   if (wiped.rowsAffected) {
@@ -282,6 +303,7 @@ async function notifyTelegram(o) {
 // без двух лишних запросов. На Vercel главную отдаёт CDN, а страница сама запросит данные.
 const INDEX_FILE = path.join(__dirname, 'public', 'index.html');
 // «<» заменяем на \x3c (это тот же символ для JavaScript), чтобы текст из базы не закрыл тег </script>
+const INDEX_HTML = fs.readFileSync(INDEX_FILE, 'utf8');
 const safeJson = (v) => JSON.stringify(v).split('<').join('\\x3c');
 function publicInfo() {
   const { adminPin, telegramBotToken, telegramChatId, seedMenu, keepPersonalDataDays, ...pub } = cfg;
@@ -291,7 +313,7 @@ app.get(['/', '/index.html'], h(async (req, res) => {
   const boot = { info: publicInfo(), menu: await q('SELECT * FROM menu_items WHERE available=1 ORDER BY sort, id') };
   const preload = cfg.heroPhoto ? `<link rel="preload" as="image" href="${cfg.heroPhoto}" fetchpriority="high">` : '';
   res.set('Cache-Control', 'no-cache').type('html')
-    .send(fs.readFileSync(INDEX_FILE, 'utf8').replace('<!--BOOT-->', `${preload}<script>window.__BOOT__=${safeJson(boot)}</script>`));
+    .send(INDEX_HTML.replace('<!--BOOT-->', `${preload}<script>window.__BOOT__=${safeJson(boot)}</script>`));
 }));
 
 // Статика для своего компьютера (на Vercel папку public раздаёт CDN, см. vercel.json)
@@ -317,8 +339,10 @@ app.get('/qr/table/:n.svg', h(async (req, res) => {
 }));
 
 // ================= Публичный API =================
-app.get('/api/info', (req, res) => res.json(publicInfo()));
-app.get('/api/menu', h(async (req, res) => res.json(await q('SELECT * FROM menu_items WHERE available=1 ORDER BY sort, id'))));
+// Меню и инфо одинаковы для всех: CDN Vercel держит их 15 секунд — меньше запросов к базе
+const edgeCache = (res) => res.set('Cache-Control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=30');
+app.get('/api/info', (req, res) => { edgeCache(res); res.json(publicInfo()); });
+app.get('/api/menu', h(async (req, res) => { edgeCache(res); res.json(await q('SELECT * FROM menu_items WHERE available=1 ORDER BY sort, id')); }));
 
 app.post('/api/orders', h(async (req, res) => {
   const b = req.body || {};
@@ -386,7 +410,10 @@ app.get('/api/orders/:code', h(async (req, res) => {
 }));
 
 // ================= Панель ресторана =================
-app.post('/api/admin/check', admin, (req, res) => res.json({ ok: true }));
+// Вход: PIN → пропуск. weakPin — подсказка в панели, что PIN стоит сделать длиннее.
+app.post('/api/admin/check', admin, (req, res) => res.json({
+  ok: true, token: newSession(), weakPin: ADMIN_PIN.length < 6 || new Set(ADMIN_PIN).size === 1 || "01234567890".includes(ADMIN_PIN),
+}));
 
 app.get('/api/admin/orders', admin, h(async (req, res) => {
   if (req.query.scope === 'archive') {
@@ -434,7 +461,8 @@ function readMenuItem(b) {
     sort: parseInt(b.sort, 10) || 0,
   };
   if (!cfg.categories.some((c) => c.id === item.category) || !item.name_ru) return null;
-  if (item.photo && !/^(https?:\/\/|\/)/.test(item.photo)) item.photo = '';
+  // Фото — только свои файлы из /img/ или https-ссылка
+  if (item.photo && !/^(https:\/\/[^\s"'<>]+|\/img\/[\w.-]+)$/.test(item.photo)) item.photo = '';
   return item;
 }
 const MENU_COLS = ['category', 'name_ru', 'name_uz', 'desc_ru', 'desc_uz', 'price', 'emoji', 'photo', 'available', 'sort'];
