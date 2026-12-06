@@ -31,12 +31,8 @@ function loadAdminPin() {
   return pin;
 }
 const ADMIN_PIN = loadAdminPin();
-const WEAK_PINS = ['123456', '000000', '111111', '12345678', '1234567890'];
-const PIN_PROBLEM = !ADMIN_PIN
-  ? 'На сервере не задан ADMIN_PIN — панель ресторана выключена.'
-  : ADMIN_PIN.length < 6 || WEAK_PINS.includes(ADMIN_PIN)
-    ? 'ADMIN_PIN слишком простой (нужно минимум 6 символов, не 123456) — панель ресторана выключена.'
-    : '';
+// Любой PIN принимается; от подбора защищает блокировка после неверных попыток.
+const PIN_PROBLEM = !ADMIN_PIN ? 'На сервере не задан ADMIN_PIN — панель ресторана выключена.' : '';
 if (PIN_PROBLEM) console.error('⛔ ' + PIN_PROBLEM);
 
 // ================= База данных =================
