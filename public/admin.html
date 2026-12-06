@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Панель ресторана — Akbar Osh</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2a1d14">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👨‍🍳</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { background: #f4eee4; }
+    .top { background: var(--ink); border: 0; }
+    .top .logo { color: #fff; }
+    .nav { display: flex; gap: 4px; overflow-x: auto; }
+    .nav button { border: 0; background: none; color: #d9c9b4; padding: 8px 12px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+    .nav button.on { background: rgba(255,255,255,.14); color: #fff; }
+    .nav .n { background: var(--saffron); color: var(--ink); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+    .login { max-width: 340px; margin: 12vh auto; background: #fff; padding: 28px; border-radius: var(--radius); box-shadow: var(--shadow); text-align: center; }
+    .login input { text-align: center; font-size: 24px; letter-spacing: 8px; }
+    main.wrap { padding-top: 20px; padding-bottom: 40px; }
+    .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+    .col h3 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); display: flex; justify-content: space-between; }
+    .ord { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(74,44,18,.08); border-left: 5px solid var(--line); }
+    .ord.fresh { border-left-color: var(--clay); animation: flash 1s 3; }
+    @keyframes flash { 50% { background: #ffe9d9; } }
+    .ord .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .ord .code { font-weight: 900; font-size: 20px; letter-spacing: 1px; }
+    .ord .tp { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #efe5d6; }
+    .ord .tp.delivery { background: #e2efe9; color: var(--green-d); }
+    .ord .tp.table { background: #fff0cc; color: #6b4a12; }
+    .ord ul { margin: 8px 0; padding-left: 18px; }
+    .ord .meta { font-size: 13px; color: var(--muted); }
+    .ord .meta a { color: inherit; }
+    .ord .acts { display: flex; gap: 6px; margin-top: 10px; }
+    .ord .acts .btn { padding: 9px 12px; font-size: 14px; flex: 1; }
+    .ord .acts .cancel { flex: none; background: #f3e6e1; color: var(--clay-d); }
+    .ago { font-size: 12px; color: var(--muted); }
+    .ago.late { color: var(--clay); font-weight: 700; }
+    .panel { background: #fff; border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .stat { background: #fff; border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .stat b { display: block; font-size: 28px; }
+    .stat span { color: var(--muted); font-size: 14px; }
+    .mrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .mrow .em { font-size: 30px; width: 44px; text-align: center; }
+    .mrow .em img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; }
+    .mrow .nm { flex: 1; }
+    .mrow .nm small { display: block; color: var(--muted); }
+    .mrow.off { opacity: .5; }
+    .switch { border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 700; }
+    .switch.on { background: #e2efe9; color: var(--green-d); }
+    .switch.off { background: #f3e6e1; color: var(--clay-d); }
+    .edit { border: 0; background: #efe5d6; border-radius: 8px; padding: 7px 10px; }
+    .form2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+    .qr { background: #fff; border: 2px dashed var(--line); border-radius: 14px; padding: 14px; text-align: center; break-inside: avoid; }
+    .qr img { width: 100%; max-width: 160px; }
+    .qr b { display: block; font-size: 18px; }
+    .row-f { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .row-f label.f { margin: 0; }
+    .muted { color: var(--muted); font-size: 14px; }
+    @media (max-width: 760px) {
+      .board { grid-template-columns: 1fr; }
+      .form2 { grid-template-columns: 1fr; }
+      .top .wrap { height: auto; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+      .nav { order: 3; width: 100%; }
+      .hide-m { display: none; }
+    }
+    @media print {
+      .top, .noprint { display: none !important; }
+      body { background: #fff; }
+      .qr { border-color: #999; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="wrap">
+      <span class="logo"><span class="logo-mark">👨‍🍳</span><span>Akbar Osh</span></span>
+      <div class="spacer"></div>
+      <nav class="nav hidden" id="nav">
+        <button data-tab="orders" class="on">Заказы<span class="n hidden" id="nActive"></span></button>
+        <button data-tab="archive">Архив</button>
+        <button data-tab="menu">Меню</button>
+        <button data-tab="stats">Статистика</button>
+        <button data-tab="qr">QR на столы</button>
+      </nav>
+      <button class="edit hidden" id="sound" title="Звук о новых заказах">🔔</button>
+    </div>
+  </div>
+
+  <div class="login" id="login">
+    <div style="font-size:48px">🔐</div>
+    <h2 style="margin:6px 0 4px">Панель ресторана</h2>
+    <p class="muted">Введите PIN (файл admin-pin.txt или ADMIN_PIN)</p>
+    <label class="f"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="20"></label>
+    <p class="err" id="loginErr"></p>
+    <button class="btn btn-green" style="width:100%" id="loginBtn">Войти</button>
+  </div>
+
+  <main class="wrap hidden" id="app">
+    <section id="tab-orders"><div class="board" id="board"></div></section>
+    <section id="tab-archive" class="hidden"><div class="panel"><table><thead><tr><th>№</th><th>Время</th><th>Тип</th><th class="hide-m">Состав</th><th>Сумма</th><th>Статус</th><th></th></tr></thead><tbody id="archive"></tbody></table></div></section>
+    <section id="tab-menu" class="hidden">
+      <div class="panel">
+        <div class="row-f" style="justify-content:space-between">
+          <div><h2 style="margin:0">Меню</h2><p class="muted" style="margin:4px 0 0">Кнопка «В наличии / Закончилось» — стоп-лист: блюдо сразу скрывается с сайта.</p></div>
+          <button class="btn btn-clay" id="addDish">+ Блюдо</button>
+        </div>
+        <div id="dishForm" class="hidden" style="margin-top:16px"></div>
+        <div id="menuList" style="margin-top:8px"></div>
+      </div>
+    </section>
+    <section id="tab-stats" class="hidden"><div class="stats" id="statCards"></div><div class="panel"><h3 style="margin-top:0">Топ-5 блюд за 30 дней</h3><div id="top"></div></div></section>
+    <section id="tab-qr" class="hidden">
+      <div class="panel noprint">
+        <h2 style="margin-top:0">QR-коды для столиков</h2>
+        <p class="muted">Гость сканирует код на столе → открывается меню, уже выбран «За столиком №…». Распечатайте и поставьте на столы.
+          После публикации сайта в интернете QR будут вести на настоящий адрес (см. README, PUBLIC_URL).</p>
+        <div class="row-f">
+          <label class="f">Сколько столиков<input id="tables" type="number" min="1" max="60" value="10" style="width:120px"></label>
+          <button class="btn btn-green" id="makeQr">Показать</button>
+          <button class="btn btn-main" onclick="print()">🖨 Печать</button>
+        </div>
+      </div>
+      <div class="qrs" id="qrs"></div>
+    </section>
+  </main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => n.toLocaleString('ru-RU').replace(/,/g, ' ') + ' сум';
+const TYPE = { delivery: '🚗 Доставка', pickup: '🛍 С собой', table: '🍽 Стол' };
+const STATUS = { new: 'Новый', cooking: 'Готовится', ready: 'Готов', on_way: 'В пути', done: 'Выполнен', cancelled: 'Отменён' };
+const COLS = [['new', 'Новые'], ['cooking', 'Готовим'], ['ready', 'Готовы'], ['on_way', 'В пути']];
+let pin = sessionStorage.getItem('ao_pin') || '';
+let info, menuItems = [], known = null, soundOn = localStorage.getItem('ao_sound') !== '0', tab = 'orders';
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin, ...(opts.headers || {}) } });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 429 && data.error === 'locked') throw new Error(`Слишком много неверных попыток. Попробуйте через ${data.minutes} мин.`);
+  if (r.status === 403) {
+    if (sessionStorage.getItem('ao_pin')) logout();
+    throw new Error(data.left ? `Неверный PIN. Осталось попыток: ${data.left}` : 'Неверный PIN. Вход заблокирован на 15 минут.');
+  }
+  if (!r.ok) throw new Error(data.error || 'Ошибка');
+  return data;
+}
+const sqlTime = (s) => new Date(s.replace(' ', 'T') + 'Z');
+const hm = (s) => sqlTime(s).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const mins = (s) => Math.floor((Date.now() - sqlTime(s)) / 60000);
+
+// ---------- Вход ----------
+async function login() {
+  pin = $('pin').value.trim();
+  try { await api('/api/admin/check', { method: 'POST' }); }
+  catch (e) { $('loginErr').textContent = e.message; return; }
+  sessionStorage.setItem('ao_pin', pin);
+  $('login').classList.add('hidden'); ['app', 'nav', 'sound'].forEach((id) => $(id).classList.remove('hidden'));
+  info = await fetch('/api/info').then((r) => r.json());
+  renderSound(); loadOrders(); setInterval(loadOrders, 5000); setInterval(renderBoardTimes, 30000);
+}
+function logout() { sessionStorage.removeItem('ao_pin'); location.reload(); }
+$('loginBtn').onclick = login;
+$('pin').onkeydown = (e) => e.key === 'Enter' && login();
+if (pin) { $('pin').value = pin; login(); }
+
+// ---------- Звук новых заказов ----------
+function beep() {
+  if (!soundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .22, .44].forEach((t, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = [880, 1100, 1320][i]; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.25, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .2);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .2);
+    });
+  } catch {}
+}
+function renderSound() { $('sound').textContent = soundOn ? '🔔' : '🔕'; }
+$('sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('ao_sound', soundOn ? '1' : '0'); renderSound(); if (soundOn) beep(); };
+
+// ---------- Заказы ----------
+let orders = [], ordersVersion = 0;
+async function loadOrders() {
+  // Спрашиваем «изменилось ли что-то с версии N». Если нет — ответ крошечный, перерисовки нет.
+  let data;
+  try { data = await api('/api/admin/orders?v=' + ordersVersion); } catch { return; }
+  if (data.unchanged) return;
+  ordersVersion = data.version;
+  orders = data.orders;
+  const ids = new Set(orders.map((o) => o.id));
+  const fresh = known ? orders.filter((o) => !known.has(o.id)) : [];
+  if (fresh.length) { beep(); document.title = `🔴 (${fresh.length}) Новый заказ!`; setTimeout(() => (document.title = 'Панель ресторана — Akbar Osh'), 8000); }
+  known = ids;
+  $('nActive').textContent = orders.length; $('nActive').classList.toggle('hidden', !orders.length);
+  if (tab === 'orders') renderBoard(new Set(fresh.map((o) => o.id)));
+}
+
+function nextActions(o) {
+  const a = [];
+  if (o.status === 'new') a.push(['cooking', 'Принять → готовим', 'btn-green']);
+  if (o.status === 'cooking') a.push(['ready', 'Готово', 'btn-green']);
+  if (o.status === 'ready') a.push(o.type === 'delivery' ? ['on_way', 'Отдать курьеру', 'btn-green'] : ['done', 'Выдан', 'btn-green']);
+  if (o.status === 'on_way') a.push(['done', 'Доставлен', 'btn-green']);
+  return a;
+}
+
+function orderCard(o, fresh) {
+  const m = mins(o.created_at);
+  return `<div class="ord${fresh ? ' fresh' : ''}">
+    <div class="hd"><span class="code">#${esc(o.code)}</span><span class="tp ${o.type}">${TYPE[o.type]}${o.table_no ? ' ' + esc(o.table_no) : ''}</span></div>
+    <div class="ago${m >= 30 && o.status !== 'on_way' ? ' late' : ''}" data-at="${esc(o.created_at)}">${hm(o.created_at)} · ${m} мин назад</div>
+    <ul>${o.items.map((i) => `<li>${esc(i.name)} <b>× ${i.qty}</b></li>`).join('')}</ul>
+    <div class="meta">
+      👤 ${esc(o.name)}${o.phone ? ` · <a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>` : ''}<br>
+      ${o.address ? `📍 ${esc(o.address)}<br>` : ''}
+      ${o.comment ? `💬 <b>${esc(o.comment)}</b><br>` : ''}
+      <b style="color:var(--ink)">${money(o.total)}</b>${o.delivery ? ` (доставка ${money(o.delivery)})` : ''}
+    </div>
+    <div class="acts">${nextActions(o).map(([s, l, c]) => `<button class="btn ${c}" data-set="${s}" data-id="${o.id}">${l}</button>`).join('')}
+      <button class="btn cancel" data-set="cancelled" data-id="${o.id}" title="Отменить">✕</button></div>
+  </div>`;
+}
+
+function renderBoard(freshIds = new Set()) {
+  const cols = info && !info.orderTypes.includes('delivery') ? COLS.filter((c) => c[0] !== 'on_way') : COLS;
+  $('board').innerHTML = cols.map(([s, title]) => {
+    const list = orders.filter((o) => o.status === s);
+    return `<div class="col"><h3><span>${title}</span><span>${list.length}</span></h3>${list.map((o) => orderCard(o, freshIds.has(o.id))).join('') || '<p class="muted">—</p>'}</div>`;
+  }).join('');
+}
+function renderBoardTimes() {
+  document.querySelectorAll('.ago[data-at]').forEach((el) => { const m = mins(el.dataset.at); el.textContent = `${hm(el.dataset.at)} · ${m} мин назад`; });
+}
+
+async function setStatus(id, status) {
+  if (status === 'cancelled' && !confirm('Отменить заказ? Гость увидит статус «Отменён».')) return;
+  await api('/api/admin/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status }) });
+  await loadOrders(); if (tab === 'archive') loadArchive();
+}
+
+async function loadArchive() {
+  const list = await api('/api/admin/orders?scope=archive');
+  $('archive').innerHTML = list.map((o) => `<tr>
+    <td><b>#${esc(o.code)}</b></td><td>${sqlTime(o.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+    <td>${TYPE[o.type]}</td><td class="hide-m">${o.items.map((i) => `${esc(i.name)} × ${i.qty}`).join(', ')}</td>
+    <td>${money(o.total)}</td><td>${STATUS[o.status]}</td>
+    <td><button class="edit" data-set="new" data-id="${o.id}" title="Вернуть в работу">↩</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">Пока пусто</td></tr>';
+}
+
+// ---------- Меню ----------
+async function loadMenu() {
+  menuItems = await api('/api/admin/menu');
+  $('menuList').innerHTML = info.categories.map((c) => {
+    const list = menuItems.filter((m) => m.category === c.id);
+    return `<h3 style="margin:18px 0 0">${esc(c.ru)}</h3>` + (list.map((m) => `
+      <div class="mrow${m.available ? '' : ' off'}">
+        <div class="em">${m.photo ? `<img src="${esc(m.photo)}" alt="">` : esc(m.emoji)}</div>
+        <div class="nm"><b>${esc(m.name_ru)}</b><small>${esc(m.name_uz)} · ${money(m.price)}</small></div>
+        <button class="switch ${m.available ? 'on' : 'off'}" data-toggle="${m.id}">${m.available ? 'В наличии' : 'Закончилось'}</button>
+        <button class="edit" data-edit="${m.id}">✏️</button>
+      </div>`).join('') || '<p class="muted">Нет блюд</p>');
+  }).join('');
+}
+
+function dishForm(m = { category: info.categories[0].id, emoji: '🍽️', price: 0, available: 1, sort: 100 }) {
+  const f = $('dishForm'); f.classList.remove('hidden');
+  f.innerHTML = `<div class="panel" style="background:var(--paper);box-shadow:none">
+    <h3 style="margin-top:0">${m.id ? 'Изменить блюдо' : 'Новое блюдо'}</h3>
+    <div class="form2">
+      <label class="f">Название (RU)<input id="d_name_ru" value="${esc(m.name_ru)}"></label>
+      <label class="f">Nomi (UZ)<input id="d_name_uz" value="${esc(m.name_uz)}"></label>
+      <label class="f">Описание (RU)<input id="d_desc_ru" value="${esc(m.desc_ru)}"></label>
+      <label class="f">Tavsif (UZ)<input id="d_desc_uz" value="${esc(m.desc_uz)}"></label>
+      <label class="f">Категория<select id="d_category">${info.categories.map((c) => `<option value="${c.id}"${c.id === m.category ? ' selected' : ''}>${esc(c.ru)}</option>`).join('')}</select></label>
+      <label class="f">Цена, сум<input id="d_price" type="number" min="0" step="1000" value="${m.price}"></label>
+      <label class="f">Эмодзи (если нет фото)<input id="d_emoji" value="${esc(m.emoji)}"></label>
+      <label class="f">Фото — ссылка или /img/файл.jpg<input id="d_photo" value="${esc(m.photo)}" placeholder="/img/plov.jpg"></label>
+      <label class="f">Порядок (меньше = выше)<input id="d_sort" type="number" value="${m.sort}"></label>
+    </div>
+    <p class="err" id="dErr"></p>
+    <div class="row-f">
+      <button class="btn btn-green" id="saveDish" data-id="${m.id || ''}">Сохранить</button>
+      <button class="btn" style="background:#efe5d6" id="cancelDish">Отмена</button>
+      ${m.id ? `<button class="btn cancel" style="background:#f3e6e1;color:var(--clay-d);margin-left:auto" id="delDish" data-id="${m.id}">Удалить</button>` : ''}
+    </div></div>`;
+  f.dataset.available = m.available;
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function saveDish(id) {
+  const g = (k) => $('d_' + k).value.trim();
+  const body = { name_ru: g('name_ru'), name_uz: g('name_uz'), desc_ru: g('desc_ru'), desc_uz: g('desc_uz'), category: g('category'),
+    price: Number(g('price')), emoji: g('emoji'), photo: g('photo'), sort: Number(g('sort')), available: $('dishForm').dataset.available !== '0' };
+  if (!body.name_ru) return ($('dErr').textContent = 'Введите название');
+  try {
+    await api('/api/admin/menu' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+    $('dishForm').classList.add('hidden'); loadMenu();
+  } catch (e) { $('dErr').textContent = e.message; }
+}
+
+async function toggleDish(id) {
+  const m = menuItems.find((x) => x.id == id);
+  await api('/api/admin/menu/' + id, { method: 'PUT', body: JSON.stringify({ ...m, available: !m.available }) });
+  loadMenu();
+}
+
+// ---------- Статистика ----------
+async function loadStats() {
+  const s = await api('/api/admin/stats');
+  $('statCards').innerHTML = `
+    <div class="stat"><span>Выручка сегодня</span><b>${money(s.today.revenue)}</b><span>${s.today.orders} выполненных заказов</span></div>
+    <div class="stat"><span>Вчера</span><b>${money(s.yesterday.revenue)}</b><span>${s.yesterday.orders} заказов</span></div>
+    <div class="stat"><span>Средний чек сегодня</span><b>${s.today.orders ? money(Math.round(s.today.revenue / s.today.orders)) : '—'}</b></div>
+    <div class="stat"><span>Сейчас в работе</span><b>${s.active}</b></div>`;
+  const max = Math.max(1, ...s.top.map((x) => x.qty));
+  $('top').innerHTML = s.top.map((x) => `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>${esc(x.name)}</span><b>${x.qty}</b></div>
+    <div style="height:8px;background:#efe5d6;border-radius:4px"><div style="height:8px;border-radius:4px;background:var(--saffron);width:${x.qty / max * 100}%"></div></div></div>`).join('')
+    || '<p class="muted">Появится после первых выполненных заказов</p>';
+}
+
+// ---------- QR ----------
+function makeQr() {
+  const n = Math.min(Math.max(parseInt($('tables').value, 10) || 1, 1), 60);
+  $('qrs').innerHTML = Array.from({ length: n }, (_, i) => `<div class="qr">
+    <b>${esc(info.name)}</b><img src="/qr/table/${i + 1}.svg" alt="QR стол ${i + 1}">
+    <div>Стол №${i + 1}</div><div class="muted">Сканируйте, чтобы заказать<br>Skanerlang va buyurtma bering</div></div>`).join('');
+}
+
+// ---------- Навигация и клики ----------
+function show(t) {
+  tab = t;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + t));
+  if (t === 'orders') renderBoard();
+  if (t === 'archive') loadArchive();
+  if (t === 'menu') loadMenu();
+  if (t === 'stats') loadStats();
+  if (t === 'qr' && !$('qrs').innerHTML) makeQr();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) show(b.dataset.tab);
+  else if (b.dataset.set) setStatus(b.dataset.id, b.dataset.set);
+  else if (b.dataset.toggle) toggleDish(b.dataset.toggle);
+  else if (b.dataset.edit) dishForm(menuItems.find((m) => m.id == b.dataset.edit));
+  else if (b.id === 'addDish') dishForm();
+  else if (b.id === 'saveDish') saveDish(b.dataset.id);
+  else if (b.id === 'cancelDish') $('dishForm').classList.add('hidden');
+  else if (b.id === 'delDish' && confirm('Удалить блюдо из меню навсегда? Можно вместо этого нажать «Закончилось».')) {
+    api('/api/admin/menu/' + b.dataset.id, { method: 'DELETE' }).then(() => { $('dishForm').classList.add('hidden'); loadMenu(); });
+  }
+  else if (b.id === 'makeQr') makeQr();
+});
+</script>
+</body>
+</html>

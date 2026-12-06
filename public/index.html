@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Akbar Osh — заказ плова онлайн</title>
+  <meta name="description" content="Akbar Osh, Сергели-2: плов в чугунном казане. Меню и онлайн-заказ с собой и к столику.">
+  <meta name="theme-color" content="#1f5f4a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍚</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+  <!--BOOT-->
+</head>
+<body>
+  <div class="top">
+    <div class="wrap">
+      <a class="logo" href="#"><span class="logo-mark">🍚</span><span data-name>Akbar Osh</span></a>
+      <div class="spacer"></div>
+      <div class="lang"><button data-lang="ru">RU</button><button data-lang="uz">UZ</button></div>
+      <button class="cart-btn" id="openCart">🛒 <span class="lbl" data-t="cart"></span> <span class="badge" id="cartCount">0</span></button>
+    </div>
+  </div>
+  <button class="mini-track hidden" id="miniTrack"></button>
+
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1 data-name>Akbar Osh</h1>
+        <p id="slogan"></p>
+        <div class="cta">
+          <a class="btn btn-main" href="#menu" data-t="toMenu"></a>
+          <a class="btn btn-ghost" id="callBtn" href="#">📞 <span data-t="call"></span></a>
+        </div>
+        <div class="facts">
+          <span>📍 <span id="cityFact"></span></span>
+          <span>🕘 <span id="hoursFact"></span></span>
+          <span>🛍 <span id="typesFact"></span></span>
+        </div>
+      </div>
+      <div class="kazan" id="heroPic">🍚</div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="notice hidden" id="sampleNotice" data-t="sampleNotice"></div>
+  </div>
+
+  <nav class="cats" id="menu"><div class="wrap" id="chips"></div></nav>
+  <main class="wrap" id="menuBox"></main>
+
+  <section class="info">
+    <div class="wrap">
+      <div class="box"><b data-t="address"></b><span id="addr"></span><div id="mapLink"></div></div>
+      <div class="box"><b data-t="hours"></b><span id="hours"></span></div>
+      <div class="box"><b data-t="contacts"></b><div id="contacts"></div></div>
+      <div class="box"><b data-t="payTitle"></b><span id="payment"></span></div>
+      <div class="box hidden" id="partyBox"><b data-t="party"></b><span id="party"></span></div>
+    </div>
+  </section>
+  <footer><div id="madeBy"></div><div>© <span id="year"></span> <span data-name>Akbar Osh</span></div></footer>
+
+  <button class="cart-bar" id="cartBar"><span>🛒 <span data-t="cart"></span> · <span id="barCount"></span></span><span id="barSum"></span></button>
+
+  <!-- Корзина / оформление / отслеживание -->
+  <div class="overlay hidden" id="overlay"></div>
+  <aside class="sheet hidden" id="sheet" aria-modal="true" role="dialog">
+    <header><h2 id="sheetTitle"></h2><button class="x" id="closeSheet" aria-label="close">×</button></header>
+    <div class="scroll" id="sheetBody"></div>
+    <div class="sum" id="sheetSum"></div>
+  </aside>
+  <div class="toast" id="toast"></div>
+
+<script>
+// ===================== Тексты интерфейса RU / UZ =====================
+const T = {
+  ru: {
+    cart: 'Корзина', toMenu: 'Смотреть меню', call: 'Позвонить', party: 'На праздник',
+    sampleNotice: '⚠ Это демо-версия: меню, цены, адрес и контакты — образец. Ресторан заменит их на настоящие.',
+    address: 'Адрес', hours: 'Часы работы', contacts: 'Контакты', payTitle: 'Оплата', map: 'Открыть на карте',
+    add: 'В корзину', sample: 'фото — образец', empty: 'Корзина пуста', emptyHint: 'Добавьте что-нибудь вкусное из меню',
+    delivery: 'Доставка', pickup: 'С собой', table: 'За столиком',
+    name: 'Ваше имя', phone: 'Телефон', addressF: 'Адрес доставки', addressPh: 'Улица, дом, ориентир',
+    tableNo: 'Номер столика', comment: 'Комментарий', commentPh: 'Например: без лука, позвонить заранее',
+    subtotal: 'Блюда', deliveryFee: 'Доставка', free: 'бесплатно', total: 'Итого',
+    order: 'Оформить заказ', sending: 'Отправляем…', freeFrom: 'Бесплатная доставка от',
+    minOrder: 'Минимальный заказ на доставку', yourOrder: 'Ваш заказ',
+    orderNo: 'Номер заказа', saveCode: 'Покажите этот номер при получении. Статус обновляется сам.',
+    st_new: 'Заказ принят', st_cooking: 'Готовим', st_ready_pickup: 'Готов — можно забирать', st_ready_table: 'Готов — несём к столу',
+    st_ready_delivery: 'Готов к отправке', st_on_way: 'Курьер в пути', st_done: 'Выполнен', st_cancelled: 'Заказ отменён. Позвоните нам, если есть вопросы.',
+    newOrder: 'Новый заказ', track: 'Заказ', trackOpen: 'смотреть статус',
+    added: 'Добавлено', errors: {
+      need_name: 'Введите имя', need_phone: 'Введите телефон', need_address: 'Введите адрес доставки',
+      need_table: 'Введите номер столика', empty: 'Корзина пуста', min_order: 'Сумма меньше минимальной для доставки',
+      item_unavailable: 'Одно из блюд закончилось — обновите страницу', too_many: 'Слишком много заказов. Попробуйте позже',
+      network: 'Нет связи с сервером', default: 'Не удалось отправить заказ',
+    },
+  },
+  uz: {
+    cart: 'Savat', toMenu: "Menyuni ko'rish", call: "Qo'ng'iroq", party: 'Bayram uchun',
+    sampleNotice: "⚠ Bu demo-versiya: menyu, narxlar, manzil va kontaktlar — namuna. Restoran ularni haqiqiylariga almashtiradi.",
+    address: 'Manzil', hours: 'Ish vaqti', contacts: 'Aloqa', payTitle: "To'lov", map: 'Xaritada ochish',
+    add: "Savatga", sample: 'rasm — namuna', empty: "Savat bo'sh", emptyHint: "Menyudan biror mazali taom qo'shing",
+    delivery: 'Yetkazish', pickup: 'Olib ketish', table: 'Stolga',
+    name: 'Ismingiz', phone: 'Telefon', addressF: 'Yetkazish manzili', addressPh: "Ko'cha, uy, mo'ljal",
+    tableNo: 'Stol raqami', comment: 'Izoh', commentPh: "Masalan: piyozsiz, oldindan qo'ng'iroq qiling",
+    subtotal: 'Taomlar', deliveryFee: 'Yetkazish', free: 'bepul', total: 'Jami',
+    order: 'Buyurtma berish', sending: 'Yuborilmoqda…', freeFrom: 'Bepul yetkazish',
+    minOrder: 'Yetkazish uchun minimal buyurtma', yourOrder: 'Buyurtmangiz',
+    orderNo: 'Buyurtma raqami', saveCode: "Olishda shu raqamni ko'rsating. Holat o'zi yangilanadi.",
+    st_new: 'Buyurtma qabul qilindi', st_cooking: 'Tayyorlanmoqda', st_ready_pickup: 'Tayyor — olib ketishingiz mumkin', st_ready_table: 'Tayyor — stolga olib kelmoqdamiz',
+    st_ready_delivery: "Jo'natishga tayyor", st_on_way: "Kuryer yo'lda", st_done: 'Bajarildi', st_cancelled: "Buyurtma bekor qilindi. Savollar bo'lsa, qo'ng'iroq qiling.",
+    newOrder: 'Yangi buyurtma', track: 'Buyurtma', trackOpen: "holatini ko'rish",
+    added: "Qo'shildi", errors: {
+      need_name: 'Ismingizni kiriting', need_phone: 'Telefon raqamini kiriting', need_address: 'Yetkazish manzilini kiriting',
+      need_table: 'Stol raqamini kiriting', empty: "Savat bo'sh", min_order: 'Summa yetkazish uchun minimaldan kam',
+      item_unavailable: 'Taomlardan biri tugadi — sahifani yangilang', too_many: "Juda ko'p buyurtma. Keyinroq urinib ko'ring",
+      network: "Server bilan aloqa yo'q", default: 'Buyurtmani yuborib bo\'lmadi',
+    },
+  },
+};
+
+// ===================== Состояние =====================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const params = new URLSearchParams(location.search);
+let lang = localStorage.getItem('ao_lang') || ((navigator.language || '').toLowerCase().startsWith('uz') ? 'uz' : 'ru');
+let info = null, menu = [];
+let cart = JSON.parse(localStorage.getItem('ao_cart') || '{}'); // {id: qty}
+let form = JSON.parse(localStorage.getItem('ao_form') || '{}');
+form.type = params.get('table') ? 'table' : (form.type || 'delivery');
+if (params.get('table')) form.table_no = params.get('table').slice(0, 10);
+let view = 'cart';           // cart | track
+let trackCode = params.get('order') || localStorage.getItem('ao_last');
+let trackTimer = null;
+
+const t = (k) => T[lang][k] ?? k;
+const L = (obj) => (obj && (obj[lang] || obj.ru)) || '';
+const money = (n) => n.toLocaleString('ru-RU').replace(/,/g, ' ') + ' ' + L(info.currency);
+const save = () => { localStorage.setItem('ao_cart', JSON.stringify(cart)); localStorage.setItem('ao_form', JSON.stringify({ ...form, table_no: undefined })); };
+const nm = (m) => (lang === 'uz' && m.name_uz) || m.name_ru;
+const ds = (m) => (lang === 'uz' && m.desc_uz) || m.desc_ru;
+
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1400);
+}
+
+// ===================== Рендер страницы =====================
+function renderStatic() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
+  document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  document.querySelectorAll('[data-name]').forEach((el) => (el.textContent = info.name));
+  document.title = `${info.name} — ${lang === 'uz' ? 'onlayn buyurtma' : 'заказ онлайн'}`;
+  $('slogan').textContent = L(info.slogan);
+  $('cityFact').textContent = L(info.city);
+  $('hoursFact').textContent = L(info.hours);
+  $('callBtn').href = 'tel:' + info.phone.replace(/[^\d+]/g, '');
+  if (info.heroPhoto) { $('heroPic').className = 'hero-photo'; $('heroPic').innerHTML = `<img src="${esc(info.heroPhoto)}" alt="${esc(L(info.slogan))}" width="768" height="512" fetchpriority="high" decoding="async">`; }
+  $('sampleNotice').classList.toggle('hidden', !info.showSampleNotice);
+  if (info.notice) $('sampleNotice').textContent = L(info.notice);
+  $('addr').textContent = `${L(info.city)}, ${L(info.address)}`;
+  $('mapLink').innerHTML = info.mapUrl ? `<a href="${esc(info.mapUrl)}" target="_blank" rel="noopener">🗺 ${t('map')}</a>` : '';
+  $('hours').textContent = L(info.hours);
+  $('payment').textContent = L(info.payment);
+  $('typesFact').textContent = info.orderTypes.map(t).join(' · ');
+  $('partyBox').classList.toggle('hidden', !info.partyNote);
+  $('party').textContent = L(info.partyNote);
+  $('contacts').innerHTML = [
+    `<a href="tel:${esc(info.phone.replace(/[^\d+]/g, ''))}">📞 ${esc(info.phone)}</a>`,
+    info.telegram && `<a href="https://t.me/${esc(info.telegram)}" target="_blank" rel="noopener">✈️ @${esc(info.telegram)}</a>`,
+    info.instagram && `<a href="https://instagram.com/${esc(info.instagram)}" target="_blank" rel="noopener">📷 @${esc(info.instagram)}</a>`,
+  ].filter(Boolean).join('<br>');
+  $('madeBy').textContent = L(info.madeBy);
+  $('year').textContent = new Date().getFullYear();
+}
+
+function qtyControl(id) {
+  const q = cart[id] || 0;
+  return q
+    ? `<div class="qty"><button data-dec="${id}" aria-label="-">−</button><span>${q}</span><button data-inc="${id}" aria-label="+">+</button></div>`
+    : `<button class="add" data-inc="${id}">${t('add')}</button>`;
+}
+
+function renderMenu() {
+  const cats = info.categories.filter((c) => menu.some((m) => m.category === c.id));
+  $('chips').innerHTML = cats.map((c, i) => `<button class="chip${i ? '' : ' on'}" data-cat="${c.id}">${esc(L(c))}</button>`).join('');
+  $('menuBox').innerHTML = cats.map((c) => `
+    <section class="cat" id="cat-${c.id}">
+      <h2>${esc(L(c))}</h2>
+      <div class="grid">${menu.filter((m) => m.category === c.id).map((m) => `
+        <article class="dish">
+          <div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="${esc(nm(m))}" width="380" height="252" loading="lazy" decoding="async">` : esc(m.emoji) + `<span class="sample-tag">${t('sample')}</span>`}</div>
+          <div class="body">
+            <h3>${esc(nm(m))}</h3>
+            <p>${esc(ds(m))}</p>
+            <div class="row"><span class="price">${money(m.price)}</span><span id="q-${m.id}">${qtyControl(m.id)}</span></div>
+          </div>
+        </article>`).join('')}
+      </div>
+    </section>`).join('');
+  watchCategories();
+}
+
+function cartLines() {
+  return Object.entries(cart).map(([id, qty]) => ({ m: menu.find((x) => x.id == id), qty })).filter((l) => l.m && l.qty > 0);
+}
+function totals() {
+  const subtotal = cartLines().reduce((s, l) => s + l.m.price * l.qty, 0);
+  let delivery = 0;
+  if (form.type === 'delivery' && !(info.freeDeliveryFrom && subtotal >= info.freeDeliveryFrom)) delivery = info.deliveryFee;
+  return { subtotal, delivery, total: subtotal + delivery, count: cartLines().reduce((s, l) => s + l.qty, 0) };
+}
+
+function renderCartBadge() {
+  // выкидываем из корзины блюда, которых больше нет в меню
+  for (const id of Object.keys(cart)) if (!menu.some((m) => m.id == id) || !cart[id]) delete cart[id];
+  const { count, subtotal } = totals();
+  $('cartCount').textContent = count;
+  $('barCount').textContent = count;
+  $('barSum').textContent = money(subtotal);
+  $('cartBar').classList.toggle('has', count > 0 && $('sheet').classList.contains('hidden'));
+  menu.forEach((m) => { const el = $('q-' + m.id); if (el) el.innerHTML = qtyControl(m.id); });
+}
+
+// ===================== Корзина и оформление =====================
+function openSheet(v) {
+  view = v; $('sheet').classList.remove('hidden'); $('overlay').classList.remove('hidden');
+  document.body.style.overflow = 'hidden'; renderSheet(); renderCartBadge();
+}
+function closeSheet() {
+  $('sheet').classList.add('hidden'); $('overlay').classList.add('hidden'); document.body.style.overflow = '';
+  clearInterval(trackTimer); renderCartBadge();
+}
+
+function renderSheet() {
+  if (view === 'track') return renderTrack();
+  $('sheetTitle').textContent = t('cart');
+  const lines = cartLines();
+  if (!lines.length) {
+    $('sheetBody').innerHTML = `<div class="empty"><div>🍚</div><p><b>${t('empty')}</b><br>${t('emptyHint')}</p></div>`;
+    $('sheetSum').innerHTML = '';
+    return;
+  }
+  const types = info.orderTypes;
+  $('sheetBody').innerHTML = `
+    ${lines.map((l) => `<div class="line"><div class="nm">${esc(nm(l.m))}<small>${money(l.m.price)}</small></div>${qtyControl(l.m.id)}</div>`).join('')}
+    <div class="tabs" style="grid-template-columns:repeat(${types.length},1fr)">${types.map((ty) => `<button data-type="${ty}" class="${form.type === ty ? 'on' : ''}">${t(ty)}</button>`).join('')}</div>
+    <label class="f">${t('name')}<input id="fName" autocomplete="name" maxlength="60" value="${esc(form.name)}"></label>
+    ${form.type !== 'table' ? `<label class="f">${t('phone')}<input id="fPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+998 __ ___ __ __" maxlength="30" value="${esc(form.phone)}"></label>` : ''}
+    ${form.type === 'delivery' ? `<label class="f">${t('addressF')}<textarea id="fAddress" rows="2" maxlength="200" placeholder="${t('addressPh')}">${esc(form.address)}</textarea></label>` : ''}
+    ${form.type === 'table' ? `<label class="f">${t('tableNo')}<input id="fTable" inputmode="numeric" maxlength="10" value="${esc(form.table_no)}"></label>` : ''}
+    <label class="f">${t('comment')}<textarea id="fComment" rows="2" maxlength="300" placeholder="${t('commentPh')}">${esc(form.comment)}</textarea></label>
+    <small style="color:var(--muted)">${esc(L(info.payment))}</small>`;
+  renderSum();
+}
+
+function renderSum() {
+  const s = totals();
+  const hints = [];
+  if (form.type === 'delivery') {
+    if (s.subtotal < info.minOrder) hints.push(`${t('minOrder')}: ${money(info.minOrder)}`);
+    else if (info.freeDeliveryFrom && s.delivery) hints.push(`${t('freeFrom')} ${money(info.freeDeliveryFrom)}`);
+  }
+  const blocked = form.type === 'delivery' && s.subtotal < info.minOrder;
+  $('sheetSum').innerHTML = `
+    <div class="r"><span>${t('subtotal')}</span><span>${money(s.subtotal)}</span></div>
+    ${form.type === 'delivery' ? `<div class="r"><span>${t('deliveryFee')}</span><span>${s.delivery ? money(s.delivery) : t('free')}</span></div>` : ''}
+    <div class="r total"><span>${t('total')}</span><span>${money(s.total)}</span></div>
+    ${hints.map((h) => `<p class="err" style="color:var(--muted)">${h}</p>`).join('')}
+    <p class="err" id="formErr"></p>
+    <button class="btn btn-clay" id="submitOrder" ${blocked ? 'disabled' : ''}>${t('order')} · ${money(s.total)}</button>`;
+}
+
+function readForm() {
+  const v = (id) => ($(id) ? $(id).value.trim() : undefined);
+  for (const [k, id] of [['name', 'fName'], ['phone', 'fPhone'], ['address', 'fAddress'], ['table_no', 'fTable'], ['comment', 'fComment']]) {
+    const x = v(id); if (x !== undefined) form[k] = x;
+  }
+  save();
+}
+
+async function submitOrder() {
+  readForm();
+  const btn = $('submitOrder'), err = $('formErr');
+  const E = T[lang].errors;
+  if (!form.name) return (err.textContent = E.need_name);
+  if (form.type !== 'table' && (form.phone || '').replace(/\D/g, '').length < 9) return (err.textContent = E.need_phone);
+  if (form.type === 'delivery' && (form.address || '').length < 5) return (err.textContent = E.need_address);
+  if (form.type === 'table' && !form.table_no) return (err.textContent = E.need_table);
+  btn.disabled = true; btn.textContent = t('sending'); err.textContent = '';
+  try {
+    const r = await fetch('/api/orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, items: cartLines().map((l) => ({ id: l.m.id, qty: l.qty })) }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'default');
+    cart = {}; save();
+    trackCode = data.code; localStorage.setItem('ao_last', data.code);
+    history.replaceState(null, '', location.pathname + (params.get('table') ? '?table=' + encodeURIComponent(params.get('table')) : ''));
+    openSheet('track');
+  } catch (e) {
+    err.textContent = E[e.message] || (e instanceof TypeError ? E.network : E.default);
+    btn.disabled = false; btn.textContent = t('order');
+  }
+}
+
+// ===================== Отслеживание заказа =====================
+let lastOrder = null;
+async function loadOrder() {
+  if (!trackCode) return null;
+  try {
+    const r = await fetch('/api/orders/' + encodeURIComponent(trackCode));
+    if (r.status === 404) { localStorage.removeItem('ao_last'); trackCode = null; return null; }
+    lastOrder = await r.json();
+  } catch { /* оставим прошлый статус */ }
+  renderMiniTrack();
+  return lastOrder;
+}
+
+function renderMiniTrack() {
+  const o = lastOrder, el = $('miniTrack');
+  const active = o && !['done', 'cancelled'].includes(o.status);
+  el.classList.toggle('hidden', !active);
+  if (active) el.innerHTML = `🍚 ${t('track')} #${esc(o.code)}: <b>${esc(stepName(o, o.status))}</b> — ${t('trackOpen')}`;
+}
+
+function stepName(o, s) { return s === 'ready' ? t('st_ready_' + o.type) : t('st_' + s); }
+
+function renderTrack() {
+  $('sheetTitle').textContent = t('yourOrder');
+  const o = lastOrder;
+  if (!o || o.code !== trackCode) { $('sheetBody').innerHTML = '<div class="empty">…</div>'; $('sheetSum').innerHTML = ''; loadOrder().then(() => view === 'track' && renderTrack()); return; }
+  const steps = o.type === 'delivery' ? ['new', 'cooking', 'ready', 'on_way', 'done'] : ['new', 'cooking', 'ready', 'done'];
+  const cur = steps.indexOf(o.status);
+  $('sheetBody').innerHTML = `
+    <div class="track">
+      <div style="color:var(--muted)">${t('orderNo')}</div>
+      <div class="code">#${esc(o.code)}</div>
+      <div style="color:var(--muted);font-size:14px">${t('saveCode')}</div>
+    </div>
+    ${o.status === 'cancelled' ? `<p class="cancelled">${t('st_cancelled')}</p>` : `
+    <ol class="steps">${steps.map((s, i) => `<li class="${i < cur || o.status === 'done' ? 'done' : i === cur ? 'now' : ''}"><span class="dot">${i < cur || o.status === 'done' ? '✓' : i + 1}</span>${esc(stepName(o, s))}</li>`).join('')}</ol>`}
+    ${o.items.map((i) => `<div class="line"><div class="nm">${esc(i.name)}</div><span>× ${i.qty}</span></div>`).join('')}`;
+  $('sheetSum').innerHTML = `
+    <div class="r total"><span>${t('total')}</span><span>${money(o.total)}</span></div>
+    <button class="btn btn-green" id="newOrderBtn">${t('newOrder')}</button>`;
+  clearInterval(trackTimer);
+  if (!['done', 'cancelled'].includes(o.status)) {
+    trackTimer = setInterval(async () => { if (document.hidden) return; await loadOrder(); if (view === 'track' && !$('sheet').classList.contains('hidden')) renderTrack(); }, 8000);
+  }
+}
+
+// ===================== Подсветка категории при прокрутке =====================
+let catObserver;
+function watchCategories() {
+  catObserver?.disconnect();
+  catObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const id = e.target.id.slice(4);
+      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.cat === id));
+      document.querySelector(`.chip[data-cat="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+  }, { rootMargin: '-140px 0px -60% 0px' });
+  document.querySelectorAll('section.cat').forEach((s) => catObserver.observe(s));
+}
+
+// ===================== События =====================
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.inc) { const id = b.dataset.inc; if (!cart[id]) toast(t('added')); cart[id] = Math.min((cart[id] || 0) + 1, 50); save(); renderCartBadge(); if (!$('sheet').classList.contains('hidden')) { readForm(); renderSheet(); } }
+  else if (b.dataset.dec) { const id = b.dataset.dec; cart[id] = (cart[id] || 0) - 1; if (cart[id] <= 0) delete cart[id]; save(); renderCartBadge(); if (!$('sheet').classList.contains('hidden')) { readForm(); renderSheet(); } }
+  else if (b.dataset.cat) { document.getElementById('cat-' + b.dataset.cat).scrollIntoView({ behavior: 'smooth' }); }
+  else if (b.dataset.type) { readForm(); form.type = b.dataset.type; save(); renderSheet(); }
+  else if (b.dataset.lang) { lang = b.dataset.lang; localStorage.setItem('ao_lang', lang); if (!$('sheet').classList.contains('hidden')) readForm(); renderStatic(); renderMenu(); renderCartBadge(); renderMiniTrack(); if (!$('sheet').classList.contains('hidden')) renderSheet(); }
+  else if (b.id === 'openCart' || b.id === 'cartBar') openSheet('cart');
+  else if (b.id === 'closeSheet') closeSheet();
+  else if (b.id === 'submitOrder') submitOrder();
+  else if (b.id === 'miniTrack') openSheet('track');
+  else if (b.id === 'newOrderBtn') { view = 'cart'; closeSheet(); document.getElementById('menu').scrollIntoView({ behavior: 'smooth' }); }
+});
+$('overlay').addEventListener('click', () => { if (view === 'cart') readForm(); closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) { if (view === 'cart') readForm(); closeSheet(); } });
+// Вкладка снова на экране — сразу обновим статус заказа (пока скрыта, сервер не дёргаем)
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !trackCode) return;
+  await loadOrder();
+  if (view === 'track' && !$('sheet').classList.contains('hidden')) renderTrack();
+});
+document.addEventListener('input', (e) => { if (e.target.closest('#sheetBody')) { readForm(); } });
+
+// ===================== Старт =====================
+(async function start() {
+  // Данные уже вшиты сервером в страницу (window.__BOOT__) — без лишних запросов.
+  const boot = window.__BOOT__;
+  [info, menu] = boot ? [boot.info, boot.menu]
+    : await Promise.all([fetch('/api/info').then((r) => r.json()), fetch('/api/menu').then((r) => r.json())]);
+  if (!info.orderTypes.includes(form.type)) form.type = info.orderTypes[0];
+  renderStatic(); renderMenu(); renderCartBadge();
+  await loadOrder();
+  if (params.get('order') && lastOrder) openSheet('track');
+})();
+</script>
+</body>
+</html>
