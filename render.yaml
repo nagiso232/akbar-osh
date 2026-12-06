@@ -1,0 +1,20 @@
+# Настройки для Render.com (New → Blueprint). Секреты вписываются в панели Render, не сюда.
+services:
+  - type: web
+    name: akbar-osh
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/info
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ADMIN_PIN
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false

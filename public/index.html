@@ -87,6 +87,8 @@ const T = {
     st_new: 'Заказ принят', st_cooking: 'Готовим', st_ready_pickup: 'Готов — можно забирать', st_ready_table: 'Готов — несём к столу',
     st_ready_delivery: 'Готов к отправке', st_on_way: 'Курьер в пути', st_done: 'Выполнен', st_cancelled: 'Заказ отменён. Позвоните нам, если есть вопросы.',
     newOrder: 'Новый заказ', track: 'Заказ', trackOpen: 'смотреть статус',
+    cancelOrder: 'Отменить заказ', cancelAsk: 'Отменить заказ? Это нельзя вернуть.', cancelledSelf: 'Вы отменили заказ.',
+    cancelLate: 'Ресторан уже принял заказ — отменить можно только по телефону.', cancelHint: 'Отменить можно, пока ресторан не принял заказ.', cancelFail: 'Не удалось отменить. Позвоните нам.',
     added: 'Добавлено', errors: {
       need_name: 'Введите имя', need_phone: 'Введите телефон', need_address: 'Введите адрес доставки',
       need_table: 'Введите номер столика', empty: 'Корзина пуста', min_order: 'Сумма меньше минимальной для доставки',
@@ -109,6 +111,8 @@ const T = {
     st_new: 'Buyurtma qabul qilindi', st_cooking: 'Tayyorlanmoqda', st_ready_pickup: 'Tayyor — olib ketishingiz mumkin', st_ready_table: 'Tayyor — stolga olib kelmoqdamiz',
     st_ready_delivery: "Jo'natishga tayyor", st_on_way: "Kuryer yo'lda", st_done: 'Bajarildi', st_cancelled: "Buyurtma bekor qilindi. Savollar bo'lsa, qo'ng'iroq qiling.",
     newOrder: 'Yangi buyurtma', track: 'Buyurtma', trackOpen: "holatini ko'rish",
+    cancelOrder: 'Buyurtmani bekor qilish', cancelAsk: "Buyurtma bekor qilinsinmi? Buni qaytarib bo'lmaydi.", cancelledSelf: 'Siz buyurtmani bekor qildingiz.',
+    cancelLate: "Restoran buyurtmani qabul qildi — bekor qilish faqat telefon orqali.", cancelHint: 'Restoran qabul qilmaguncha bekor qilish mumkin.', cancelFail: "Bekor qilib bo'lmadi. Qo'ng'iroq qiling.",
     added: "Qo'shildi", errors: {
       need_name: 'Ismingizni kiriting', need_phone: 'Telefon raqamini kiriting', need_address: 'Yetkazish manzilini kiriting',
       need_table: 'Stol raqamini kiriting', empty: "Savat bo'sh", min_order: 'Summa yetkazish uchun minimaldan kam',
@@ -297,6 +301,7 @@ async function submitOrder() {
     if (!r.ok) throw new Error(data.error || 'default');
     cart = {}; save();
     trackCode = data.code; localStorage.setItem('ao_last', data.code);
+    if (data.cancelToken) { const ct = cancelTokens(); ct[data.code] = data.cancelToken; localStorage.setItem('ao_cancel', JSON.stringify(Object.fromEntries(Object.entries(ct).slice(-10)))); }
     history.replaceState(null, '', location.pathname + (params.get('table') ? '?table=' + encodeURIComponent(params.get('table')) : ''));
     openSheet('track');
   } catch (e) {
@@ -306,7 +311,20 @@ async function submitOrder() {
 }
 
 // ===================== Отслеживание заказа =====================
-let lastOrder = null;
+let lastOrder = null, cancelMsg = '';
+function cancelTokens() { try { return JSON.parse(localStorage.getItem('ao_cancel') || '{}') || {}; } catch { return {}; } }
+async function cancelOrder() {
+  const token = cancelTokens()[trackCode];
+  if (!token || !confirm(t('cancelAsk'))) return;
+  const btn = $('cancelOrderBtn'); if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/orders/' + encodeURIComponent(trackCode) + '/cancel', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+    });
+    cancelMsg = r.ok ? t('cancelledSelf') : r.status === 409 ? t('cancelLate') : t('cancelFail');
+  } catch { cancelMsg = T[lang].errors.network; }
+  await loadOrder(); renderTrack();
+}
 async function loadOrder() {
   if (!trackCode) return null;
   try {
@@ -339,11 +357,14 @@ function renderTrack() {
       <div class="code">#${esc(o.code)}</div>
       <div style="color:var(--muted);font-size:14px">${t('saveCode')}</div>
     </div>
-    ${o.status === 'cancelled' ? `<p class="cancelled">${t('st_cancelled')}</p>` : `
+    ${cancelMsg ? `<p class="cancelled">${esc(cancelMsg)}</p>` : ''}
+    ${o.status === 'cancelled' ? (cancelMsg === t('cancelledSelf') ? '' : `<p class="cancelled">${t('st_cancelled')}</p>`) : `
     <ol class="steps">${steps.map((s, i) => `<li class="${i < cur || o.status === 'done' ? 'done' : i === cur ? 'now' : ''}"><span class="dot">${i < cur || o.status === 'done' ? '✓' : i + 1}</span>${esc(stepName(o, s))}</li>`).join('')}</ol>`}
     ${o.items.map((i) => `<div class="line"><div class="nm">${esc(i.name)}</div><span>× ${i.qty}</span></div>`).join('')}`;
+  const canCancel = o.status === 'new' && cancelTokens()[o.code];
   $('sheetSum').innerHTML = `
     <div class="r total"><span>${t('total')}</span><span>${money(o.total)}</span></div>
+    ${canCancel ? `<button class="btn btn-cancel" id="cancelOrderBtn">${t('cancelOrder')}</button><p class="hint">${t('cancelHint')}</p>` : ''}
     <button class="btn btn-green" id="newOrderBtn">${t('newOrder')}</button>`;
   clearInterval(trackTimer);
   if (!['done', 'cancelled'].includes(o.status)) {
@@ -378,7 +399,8 @@ document.addEventListener('click', (e) => {
   else if (b.id === 'closeSheet') closeSheet();
   else if (b.id === 'submitOrder') submitOrder();
   else if (b.id === 'miniTrack') openSheet('track');
-  else if (b.id === 'newOrderBtn') { view = 'cart'; closeSheet(); document.getElementById('menu').scrollIntoView({ behavior: 'smooth' }); }
+  else if (b.id === 'cancelOrderBtn') cancelOrder();
+  else if (b.id === 'newOrderBtn') { cancelMsg = ''; view = 'cart'; closeSheet(); document.getElementById('menu').scrollIntoView({ behavior: 'smooth' }); }
 });
 $('overlay').addEventListener('click', () => { if (view === 'cart') readForm(); closeSheet(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) { if (view === 'cart') readForm(); closeSheet(); } });

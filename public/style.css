@@ -229,3 +229,6 @@ label.f input:focus, label.f textarea:focus { outline: 2px solid var(--saffron);
   .sample-tag { font-size: 9px; padding: 2px 5px; left: 6px; top: 6px; }
   .sheet { width: 100%; }
 }
+.btn-cancel { background: #f3e6e1; color: var(--clay-d); width: 100%; margin-bottom: 6px; }
+.btn-cancel:hover { background: #ecd6ce; }
+.sheet-foot .hint, #sheetSum .hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); text-align: center; }

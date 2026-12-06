@@ -90,6 +90,9 @@ const SCHEMA = [
 async function init() {
   if (!db) throw new Error('no_db');
   await db.batch(SCHEMA, 'write');
+  // Добавлено позже: хеш секрета, с которым гость может отменить свой заказ
+  try { await db.execute('ALTER TABLE orders ADD COLUMN cancel_hash TEXT'); }
+  catch (e) { if (!/duplicate column/i.test(String(e.message))) throw e; }
   const empty = (await one('SELECT COUNT(*) AS n FROM menu_items')).n === 0;
   if (empty) {
     // Транзакция: если два запуска начнутся одновременно, меню не задвоится
@@ -157,7 +160,8 @@ const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const STATUSES = ['new', 'cooking', 'ready', 'on_way', 'done', 'cancelled'];
 const TYPES = cfg.orderTypes;
-const parseOrder = (o) => o && { ...o, items: JSON.parse(o.items) };
+const parseOrder = (o) => { if (!o) return o; const { cancel_hash, ...rest } = o; return { ...rest, items: JSON.parse(o.items) }; };
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const SALT = process.env.HASH_SALT || 'akbar-osh';
 const who = (ip) => crypto.createHash('sha256').update(SALT + '|' + ip).digest('hex').slice(0, 24);
 // Некоторые туннели (localhost.run) не сообщают настоящий IP: все гости — 127.0.0.1.
@@ -347,13 +351,30 @@ app.post('/api/orders', h(async (req, res) => {
   if (await rateLimited(req)) return res.status(429).json({ error: 'too_many' });
   const delivery = deliveryFee(type, subtotal);
   const code = await newCode();
-  const r = await run(`INSERT INTO orders (code,type,name,phone,address,table_no,comment,items,subtotal,delivery,total)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    code, type, name, phone, address, table_no, comment, JSON.stringify(items), subtotal, delivery, subtotal + delivery);
+  // Секрет для отмены знает только браузер гостя; в базе — лишь его хеш
+  const cancelToken = crypto.randomBytes(18).toString('base64url');
+  const r = await run(`INSERT INTO orders (code,type,name,phone,address,table_no,comment,items,subtotal,delivery,total,cancel_hash)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    code, type, name, phone, address, table_no, comment, JSON.stringify(items), subtotal, delivery, subtotal + delivery, sha256(cancelToken));
   await bumpOrders();
   const order = parseOrder(await one('SELECT * FROM orders WHERE id=?', Number(r.lastInsertRowid)));
   await notifyTelegram(order);
-  res.status(201).json({ code: order.code, total: order.total });
+  res.status(201).json({ code: order.code, total: order.total, cancelToken });
+}));
+
+// Гость может отменить свой заказ, пока ресторан его не принял (статус «Новый»).
+// Нужен секрет, выданный при оформлении, — номер заказа сам по себе не подходит.
+app.post('/api/orders/:code/cancel', h(async (req, res) => {
+  const code = str(req.params.code, 8).toUpperCase();
+  const token = str(req.body?.token, 64);
+  const o = await one('SELECT status, cancel_hash FROM orders WHERE code=?', code);
+  const hash = token ? sha256(token) : '';
+  if (!o || !o.cancel_hash || hash.length !== o.cancel_hash.length
+      || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(o.cancel_hash))) return res.status(403).json({ error: 'forbidden' });
+  const r = await run(`UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE code=? AND status='new'`, code);
+  if (!r.rowsAffected) return res.status(409).json({ error: 'too_late', status: o.status });
+  await bumpOrders();
+  res.json({ ok: true });
 }));
 
 // Гость видит только статус и состав своего заказа (без телефона и адреса)
