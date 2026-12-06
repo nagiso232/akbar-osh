@@ -1,17 +1,19 @@
 {
   "name": "akbar-osh",
   "version": "1.0.0",
-  "description": "Akbar Osh — онлайн-заказ плова и панель ресторана (Node.js + Express + SQLite)",
+  "description": "Akbar Osh — онлайн-заказ плова и панель ресторана (Node.js + Express + libSQL/Turso, готово для Vercel)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=20"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "compression": "^1.8.2",
     "express": "^4.21.2",
     "qrcode": "^1.5.4"
-  }
+  },
+  "type": "commonjs"
 }
